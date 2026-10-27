@@ -1,0 +1,81 @@
+diff --git a/src/_pytest/junitxml.py b/src/_pytest/junitxml.py
+index 06bb9fd..a9a4113 100644
+--- a/src/_pytest/junitxml.py
++++ b/src/_pytest/junitxml.py
+@@ -69,6 +69,57 @@ def bin_xml_escape(arg: object) -> str:
+     return re.sub(illegal_xml_re, repl, str(arg))
+ 
+ 
++#: Maximum length of the ``message`` attribute of ``<failure>``/``<error>``
++#: elements.  Some XML parsers (and many CI servers) choke on attributes which
++#: grow to tens of thousands of characters, which easily happens for assertion
++#: diffs at high verbosity.  The full report is always available in the text of
++#: the element, so the attribute is only a summary.
++_MESSAGE_BUDGET = 500
++
++
++def shorten_message(msg: str, budget: int = _MESSAGE_BUDGET) -> str:
++    """Shorten a message so it fits into ``budget`` characters.
++
++    Whole lines are kept as long as they fit into *budget*; if even the first
++    line does not fit, it is cut to *budget* characters.  A marker is appended
++    telling how much was dropped, so the ``message`` attribute stays readable
++    and remains a valid, small XML attribute value.
++
++    Shortening is done on the raw text (i.e. before :func:`bin_xml_escape`), so
++    an escape sequence such as ``#x1B`` is never cut in half.
++    """
++    if len(msg) <= budget:
++        return msg
++
++    budget = max(budget, 0)
++    lines = msg.split("\n")
++
++    # Greedily keep as many complete lines as fit into the budget.
++    kept: list[str] = []
++    used = 0
++    for line in lines:
++        # +1 for the newline joining this line to the previous one.
++        needed = len(line) + (1 if kept else 0)
++        if used + needed > budget:
++            break
++        kept.append(line)
++        used += needed
++
++    remaining = len(lines) - len(kept)
++    if not kept:
++        # Even the first line is longer than the budget: cut it, keeping the
++        # rest of the message as "remaining" following lines.
++        kept.append(lines[0][:budget] + "...")
++        remaining -= 1
++
++    if remaining <= 0:
++        marker = "[truncated; full report in element text]"
++    else:
++        plural = "s" if remaining > 1 else ""
++        marker = f"[+{remaining} more line{plural}; full report in element text]"
++    return "\n".join(kept) + "\n" + marker
++
++
+ def merge_family(left, right) -> None:
+     result = {}
+     for kl, vl in left.items():
+@@ -213,7 +264,7 @@ class _NodeReporter:
+                 message = reprcrash.message
+             else:
+                 message = str(report.longrepr)
+-            message = bin_xml_escape(message)
++            message = bin_xml_escape(shorten_message(message))
+             self._add_simple("failure", message, str(report.longrepr))
+ 
+     def append_collect_error(self, report: CollectReport) -> None:
+@@ -236,7 +287,8 @@ class _NodeReporter:
+             msg = f'failed on teardown with "{reason}"'
+         else:
+             msg = f'failed on setup with "{reason}"'
+-        self._add_simple("error", bin_xml_escape(msg), str(report.longrepr))
++        msg = bin_xml_escape(shorten_message(msg))
++        self._add_simple("error", msg, str(report.longrepr))
+ 
+     def append_skipped(self, report: TestReport) -> None:
+         if hasattr(report, "wasxfail"):

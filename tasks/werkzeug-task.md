@@ -9,7 +9,7 @@
 ## 运行命令
 ```bash
 cd work/<client>-werkzeug
-PYTHONPATH=$PWD/src /vol1/1000/Project/agent-cached-token-base-test/.venv/bin/python -m pytest tests/test_http.py tests/test_wrappers.py -q
+PYTHONPATH=$PWD/src ../../.venv/bin/python -m pytest tests/test_http.py tests/test_wrappers.py -q
 ```
 
 ## 验收
@@ -25,7 +25,7 @@ Bug: invalid ETag values must be discarded instead of being accepted and kept
 in the parsed ETag structures.
 
 Run the tests with:
-  PYTHONPATH=$PWD/src /vol1/1000/Project/agent-cached-token-base-test/.venv/bin/python -m pytest tests/test_http.py tests/test_wrappers.py -q
+  PYTHONPATH=$PWD/src ../../.venv/bin/python -m pytest tests/test_http.py tests/test_wrappers.py -q
 
 Two tests currently fail. Fix the library source under src/werkzeug/ so all
 tests in these two files pass.

@@ -2,10 +2,13 @@
 # 公共变量与工作副本准备：每客户端独立副本，避免互相污染
 set -euo pipefail
 
-ROOT=/vol1/1000/Project/agent-cached-token-base-test
+# 以脚本所在目录定位仓库根，避免硬编码绝对路径
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 MODEL_ID=deepseek-v4.1-flash
 MODEL=opencode-go/$MODEL_ID
 LEVEL=${LEVEL:-max}
+# chyan 采集代理端口（本机固定）
+PROXY_PORT=${PROXY_PORT:-38471}
 
 # 任务定义：project -> base commit
 declare -A BASE_COMMIT=(

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 用法: ./run/run_task.sh <opencode|pi|hermes> <werkzeug|pytest>
+# 用法: ./run/run_task.sh <opencode|pi|hermes|chyan> <werkzeug|pytest>
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
-CLIENT=${1:?client: opencode|pi|hermes}
+CLIENT=${1:?client: opencode|pi|hermes|chyan}
 PROJECT=${2:?project: werkzeug|pytest}
 
 case "$PROJECT" in
@@ -16,9 +16,15 @@ PROMPT=$(awk '/^## Prompt$/{f=1;next} f&&/^```/{n++;next} f&&n==1{print}' \
          "$ROOT/tasks/$PROJECT-task.md")
 
 WORKDIR=$(prepare_workdir "$CLIENT" "$PROJECT")
+EV="$ROOT/results/evidence/${ROUND:+r$ROUND-}$CLIENT-$PROJECT"
+mkdir -p "$EV"
 START=$(date +%s)
 echo "client=$CLIENT project=$PROJECT round=${ROUND:-1} start=$START workdir=$WORKDIR"
 cd "$WORKDIR"
+
+PROXY_PID=""
+cleanup() { [ -n "$PROXY_PID" ] && kill "$PROXY_PID" 2>/dev/null || true; }
+trap cleanup EXIT
 
 case "$CLIENT" in
   opencode)
@@ -33,11 +39,32 @@ case "$CLIENT" in
     hermes chat -Q --oneshot --yolo --provider opencode-go --model "$MODEL_ID" \
       --reasoning "$LEVEL" --in "$WORKDIR" -q "$PROMPT"
     ;;
-esac
+  chyan)
+    # chyan 不记录缓存 token：经本地代理转发并补 usage 字段，落在 EV/usage.jsonl
+    CHYAN_HOME_DIR="$ROOT/results/chyan-home"
+    mkdir -p "$CHYAN_HOME_DIR"
+    python3 - "$CHYAN_HOME_DIR/config.toml" "$PROXY_PORT" <<'PY'
+import json, sys
+path, port = sys.argv[1], sys.argv[2]
+key = json.load(open(__import__("os").path.expanduser("~/.pi/agent/auth.json")))["opencode-go"]["key"]
+open(path, "w").write(f'''[llm]
+base_url = "http://127.0.0.1:{port}/v1"
+model = "deepseek-v4.1-flash"
+api_key = "{key}"
 
-echo "--- 验收 ---"
-EV="$ROOT/results/evidence/${ROUND:+r$ROUND-}$CLIENT-$PROJECT"
-mkdir -p "$EV"
+[review]
+mode = "ai"
+''')
+PY
+    rm -f "$EV/usage.jsonl"
+    python3 "$ROOT/run/usage_proxy.py" --port "$PROXY_PORT" \
+      --target https://opencode.ai/inference/go --log "$EV/usage.jsonl" &
+    PROXY_PID=$!
+    sleep 1
+    CHYAN_HOME="$CHYAN_HOME_DIR" chyan run "$PROMPT" --auto --format json \
+      --work-dir "$WORKDIR" --model "$MODEL_ID" > "$EV/chyan-run.json"
+    ;;
+esac
 eval "$TEST_CMD" 2>&1 | tee "$EV/pytest.txt" | tail -8
 git -C "$WORKDIR" diff HEAD > "$EV/diff.patch"
 git -C "$WORKDIR" status --porcelain > "$EV/git-status.txt"

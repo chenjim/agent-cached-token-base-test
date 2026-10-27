@@ -80,6 +80,7 @@ if __name__=="__main__":
     if args.client in ("hermes","all"):
         res["hermes"]=collect_hermes(args.project,args.since)
     if args.client in ("pi","all"):
-        sd=args.pi_session_dir or "/vol1/1000/Project/agent-cached-token-base-test/results/pi-sessions"
+        sd=args.pi_session_dir or os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"results","pi-sessions")
         res["pi"]=collect_pi(sd,args.since)
     print(json.dumps(res,indent=2,ensure_ascii=False))
