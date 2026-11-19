@@ -195,7 +195,7 @@ ROUND=3 ./run/run_task.sh pi werkzeug
 
 ```bash
 # opencode：必须在对应 work 目录里跑，数据按项目隔离
-cd work/pi-werkzeug && opencode session export <session_id>
+cd work/opencode-werkzeug && opencode session export <session_id>
 
 # pi：直接解析 JSONL
 python3 -c "...message.usage..."
