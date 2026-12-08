@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
-# 用法: ./run/run_task.sh <opencode|pi|hermes|chyan> <werkzeug|pytest>
+# 用法: ./run/run_task.sh <opencode|pi|hermes|chyan> <task>
+#   task 见 run/common.sh 的 BASE_COMMIT（如 werkzeug / pytest /
+#   pytest-doctest-flags / pytest-tmpdir-race / werkzeug-host-validate）
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
 CLIENT=${1:?client: opencode|pi|hermes|chyan}
-PROJECT=${2:?project: werkzeug|pytest}
+TASK=${2:?task: 见 run/common.sh 的 BASE_COMMIT}
 
-case "$PROJECT" in
-  werkzeug) TEST_CMD="PYTHONPATH=\$PWD/src $ROOT/.venv/bin/python -m pytest tests/test_http.py tests/test_wrappers.py -q" ;;
-  pytest)   TEST_CMD="PYTHONPATH=\$PWD/src $ROOT/.venv/bin/python -m pytest testing/test_junitxml.py -q" ;;
-  *) echo "unknown project: $PROJECT" >&2; exit 1 ;;
-esac
+TEST_CMD=$(test_cmd "$TASK")
+PROMPT_FILE="$ROOT/tasks/$TASK-task.md"
+[ -f "$PROMPT_FILE" ] || { echo "缺少任务定义: $PROMPT_FILE" >&2; exit 1; }
 
-PROMPT=$(awk '/^## Prompt$/{f=1;next} f&&/^```/{n++;next} f&&n==1{print}' \
-         "$ROOT/tasks/$PROJECT-task.md")
+PROMPT=$(awk '/^## Prompt$/{f=1;next} f&&/^```/{n++;next} f&&n==1{print}' "$PROMPT_FILE")
 
-WORKDIR=$(prepare_workdir "$CLIENT" "$PROJECT")
-EV="$ROOT/results/evidence/${ROUND:+r$ROUND-}$CLIENT-$PROJECT"
+WORKDIR=$(prepare_workdir "$CLIENT" "$TASK")
+EV="$ROOT/results/evidence/${ROUND:+r$ROUND-}$CLIENT-$TASK"
 mkdir -p "$EV"
 START=$(date +%s)
-echo "client=$CLIENT project=$PROJECT round=${ROUND:-1} start=$START workdir=$WORKDIR"
+echo "client=$CLIENT task=$TASK round=${ROUND:-1} start=$START workdir=$WORKDIR"
 cd "$WORKDIR"
 
 PROXY_PID=""
@@ -29,7 +28,7 @@ trap cleanup EXIT
 case "$CLIENT" in
   opencode)
     opencode run --standalone --auto \
-      --model "$MODEL#$LEVEL" --title "bench-$PROJECT" "$PROMPT"
+      --model "$MODEL#$LEVEL" --title "bench-$TASK" "$PROMPT"
     ;;
   pi)
     pi --provider opencode-go --model "$MODEL:$LEVEL" -p \
@@ -75,6 +74,6 @@ echo "round=${ROUND:-1}" > "$EV/meta.txt"
 echo "start=$START" >> "$EV/meta.txt"
 echo "end=$(date +%s)" >> "$EV/meta.txt"
 echo "client=$CLIENT" >> "$EV/meta.txt"
-echo "project=$PROJECT" >> "$EV/meta.txt"
+echo "task=$TASK" >> "$EV/meta.txt"
 echo "workdir=$WORKDIR" >> "$EV/meta.txt"
-echo "END start=$START end=$(date +%s) client=$CLIENT project=$PROJECT"
+echo "END start=$START end=$(date +%s) client=$CLIENT task=$TASK"

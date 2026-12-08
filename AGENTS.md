@@ -10,10 +10,12 @@ token 消耗、缓存命中率、成本与耗时。
 ## 目录结构
 ```
 projects/base/{werkzeug,pytest}   干净基线仓库（gitignore，需自行 clone）
-tasks/<project>-task.md           任务定义：PR、base commit、目标测试、Prompt
-tasks/patches/<project>-tests.patch  仅含 tests 的 patch，让测试先失败
+tasks/<task>-task.md              任务定义：PR、base commit、目标测试、Prompt
+tasks/patches/<task>-tests.patch  仅含 tests 的 patch，让测试先失败
+                                  易档：werkzeug / pytest；难档：pytest-doctest-flags /
+                                  pytest-tmpdir-race / werkzeug-host-validate
 run/common.sh                     模型/档位变量、BASE_COMMIT 映射、prepare_workdir
-run/run_task.sh                   单次任务运行（client × project）
+run/run_task.sh                   单次任务运行（client × task）
 run/run_hi_baseline.sh            hi 空任务基准（量化固定开销）
 run/usage_proxy.py                chyan 用量采集代理（补 usage 字段后转发）
 
@@ -115,10 +117,19 @@ total_tokens  = prompt_tokens + output + reasoning
 
 ## 新增任务
 1. 找 merged PR：有明确 bug、改 2–4 个源文件、测试可在 5 分钟内跑完。
-2. 取 PR 的 `baseRefOid` 作为 base commit，写入 `run/common.sh` 的 `BASE_COMMIT`。
-3. `git diff <base> <pr> -- tests/` 生成 `tasks/patches/<project>-tests.patch`。
-4. 在 `tasks/<project>-task.md` 写元信息与 Prompt（Prompt 从 `## Prompt` 下的代码块提取）。
-5. 手动验证：测试初始失败、`PYTHONPATH=$PWD/src .venv/bin/python -m pytest ...` 可运行。
+2. **base commit 取 PR 合并提交的第一父**（`git log -1 --format=%P <merge-commit>`），
+   不要用 `baseRefOid`——那是 PR 建立时的 main，`diff base..merge` 会混入同期其他 PR。
+3. `git diff <merge>^1 <merge> -- tests/`（pytest 是 `testing/`）生成
+   `tasks/patches/<task>-tests.patch`。
+4. 在 `run/common.sh` 里加三处：`BASE_COMMIT[<task>]`、`test_cmd` 分支、
+   任务 id 用 `<project>-<slug>`（如 `pytest-doctest-flags`），项目由前缀推断。
+5. 在 `tasks/<task>-task.md` 写元信息与 Prompt（Prompt 从 `## Prompt` 下的代码块提取）。
+6. 手动验证：测试初始失败；再应用 PR 的 src 改动确认能全绿、连跑 5 次不闪断
+   （防 flaky 任务）。
+
+现有任务难度分档：`werkzeug` / `pytest` 属易档（单点修改、100% 通过）；
+`pytest-doctest-flags`（根因隐蔽）、`pytest-tmpdir-race`（并发清理竞态）、
+`werkzeug-host-validate`（跨 sansio + wsgi）是难档试点。
 
 ## 提交约定
 - 只改工作区，不自动 push。
