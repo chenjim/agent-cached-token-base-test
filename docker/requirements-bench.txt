@@ -1,0 +1,23 @@
+# 项目测试环境依赖（与 AGENTS.md 的 venv 准备命令保持一致）
+argcomplete
+attrs>=23.1
+coverage>=7.5
+hypothesis>=6.75
+mock
+numpy>=1.26
+pexpect>=4.9
+pyyaml
+requests
+setuptools
+xmlschema
+iniconfig>=2
+packaging>=24
+pluggy>=1.5,<2
+pygments>=2.15
+cffi
+cryptography
+ephemeral-port-reserve
+pytest-timeout
+watchdog
+markupsafe
+matplotlib

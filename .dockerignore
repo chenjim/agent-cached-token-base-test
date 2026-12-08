@@ -1,0 +1,9 @@
+# 构建上下文裁剪：镜像不需要的本地运行产物与密钥
+.git
+.venv
+work
+results/chyan-home
+docker/.context
+docker/.assets
+docker/.hermes-skel
+**/__pycache__

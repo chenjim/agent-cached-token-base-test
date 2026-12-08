@@ -18,6 +18,7 @@ run/run_hi_baseline.sh            hi 空任务基准（量化固定开销）
 run/usage_proxy.py                chyan 用量采集代理（补 usage 字段后转发）
 
 collect/collect.py                usage 采集 + 成本估算
+docker/                           三端基准镜像（Dockerfile / build.sh / README.md）
 results/baseline-hi.csv           hi 空任务固定开销
 results/tasks.csv                 r1 汇总
 results/tasks-r2.csv              r2 汇总
@@ -55,6 +56,11 @@ ROUND=2 ./run/run_task.sh chyan werkzeug
 
 # 改推理档
 LEVEL=max ./run/run_task.sh pi pytest
+
+# 在自包含镜像里跑（构建方式见 docker/README.md）
+./docker/build.sh
+docker run --rm -it -v "$PWD/results:/workspace/token-cached-pia-diffrent-agent/results" \
+  agent-bench:latest
 ```
 
 ## 两套基准
