@@ -54,6 +54,27 @@ ROUND=4 ./run/run_task.sh pi pytest
 ROUND=4 ./run/run_task.sh hermes werkzeug
 ```
 
+## 整轮重测（推荐）
+
+宿主机一条命令跑完「3 端 × 2 项目」并采集用量：
+
+```bash
+ROUND=7 ./docker/run_round.sh              # 全部 6 次
+ROUND=7 ./docker/run_round.sh opencode pi  # 只跑指定端
+KEEP=1 ROUND=7 ./docker/run_round.sh       # 跑完保留容器
+```
+
+它先起一个常驻容器，再逐次 `docker exec` 跑任务，最后在同一容器里采集
+`usage.json`——因为 opencode 的 `~/.local/share/opencode/opencode.db` 与 Hermes 的
+`~/.hermes/state.db` 都在容器内，容器退出就没了。运行或采集失败时容器会保留，
+可以继续 `docker exec -e ROUND=7 <容器名> bash -lc '<命令>'` 补采。
+
+汇总成 CSV（口径与 `results/tasks-rN.csv` 一致）：
+
+```bash
+python3 collect/summarize_round.py --round 7
+```
+
 采集用量（必须与那几次运行在同一个容器实例里，否则 DB 随容器消失）：
 
 ```bash
@@ -77,3 +98,8 @@ python3 collect/collect.py --client all \
 - 项目里 `results/chyan-home` 与 `work/`、`.venv/` 不进构建上下文（见 `.dockerignore`）。
 - 首次运行某个客户端时，它的 DB 才创建；`collect.py --client all` 在 hermes 还没跑过时
   会报 `no such table: sessions`，按端分别采集即可。
+- **`docker exec` 不经过 entrypoint**，凭据变量不会自动加载。用 `run_round.sh`
+  时会自动 source；手工 exec 请先 `. ~/.config/bench/opencode-go.env`。
+- opencode 2.4.4 的 `session_v2.cost` 恒为 0（成本由服务端会话汇总，DB 里不落），
+  所以成本统一用 `estimated_cost`（按 pi 模型目录的 opencode-go 单价估算）。
+- 采集失败不会丢证据：`run_round.sh` 失败时保留容器，可 `docker exec` 进去补采。
