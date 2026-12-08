@@ -20,6 +20,9 @@ run/run_hi_baseline.sh            hi 空任务基准（量化固定开销）
 run/usage_proxy.py                chyan 用量采集代理（补 usage 字段后转发）
 
 collect/collect.py                usage 采集 + 成本估算
+collect/summarize_round.py        单轮 evidence → results/tasks-rN.csv
+collect/summarize_rounds.py       多轮汇总（中位数/均值）→ summary-rA-B.csv
+collect/difficulty_report.py      区分度评估：轮间 CV vs 端间差距
 docker/                           三端基准镜像（Dockerfile / build.sh / README.md）
 results/baseline-hi.csv           hi 空任务固定开销
 results/tasks.csv                 r1 汇总
