@@ -68,6 +68,71 @@ Hermes 每轮额外一次 `title_generation`（`mimo-v2.6-flash`），已剔除�
 6. pi 的 `cost` 不含 reasoning 单独计价，跨端比较用 `estimated_cost`。
 7. 第三轮 Hermes 明显收敛（pytest 11 次调用、367K），说明其上限高但不是每次都高。
 
+## Hermes token 消耗溯源（2026-12-08）
+
+针对「Hermes 明显比其他 agent 费 token」，按消息级记录逐轮核查（`~/.hermes/state.db` 的
+`sessions`/`session_model_usage`/`messages`，`~/.local/share/opencode/opencode.db` 的
+`session_message`，对照 `results/evidence/*/usage.json` 与 `results/baseline-hi.csv`）。
+
+### 同任务对照（werkzeug 第 1 轮）
+
+| 指标 | Hermes | opencode |
+|---|---:|---:|
+| API 调用次数（按 assistant 消息计） | 32 | 16 |
+| 工具调用次数 | 42 | 28 |
+| 工具输出总字符 | 99,523 | 65,470 |
+| prompt 合计（input+cache_read） | 1,643,734 | 419,045 |
+| 平均每次调用 prompt | 51,367 | 26,190 |
+| 缓存命中率 | 94.19% | 91.51% |
+| output+reasoning | 26,243 | 6,435 |
+| total_tokens | 1,669,977 | 425,480 |
+
+三点直接观察：
+
+1. **缓存命中率 Hermes 并不低**，所以不是缓存失效，而是被重复发送的上下文总量太大。
+2. Hermes 的 prompt 是 opencode 的 3.9 倍，其中 output+reasoning 只占总 token 的 1.6%，不是主因。
+3. 三轮平均看，Hermes 每次调用 prompt 47.1K vs opencode 30.6K（werkzeug）、
+   36.9K vs 27.1K（pytest）；调用次数 28.7 vs 18.3、17.3 vs 13.0。
+
+### 三个放大因子
+
+**1) 每次调用的固定底价更高（约 1.5 倍）**
+
+`results/baseline-hi.csv` 的单次固定开销：Hermes prompt 24,348，opencode 16,388，pi 15,814。
+每次请求都要重发 system prompt + 工具 schema。Hermes 的 system prompt 实测 46,338 字符
+（SOUL.md、记忆、技能目录等，cl100k 约 13.5K token），外加完整工具定义；opencode 用
+Code Mode，只发精简工具目录，完整 schema 用时才 `search` 加载。
+
+**2) 同一任务用了约 2 倍轮数**
+
+Hermes 平均每轮 1.3 个工具调用，opencode 为 1.75（更倾向批量并行）。轮数对总量的影响近似平方：
+
+```
+prompt 总量 ≈ n × 固定底价 F + n(n-1)/2 × 每轮新增上下文 G
+```
+
+由实测反推约 F≈24K、G≈1.7K（Hermes），F≈16K、G≈1.4K（opencode）。
+n 从 16 翻到 32，二次项约放大 4 倍，这是最大的一项。
+
+**3) 单轮上下文增长更快**
+
+Hermes 累积工具输出为 opencode 的 1.5 倍（多读了文件，且多出 14.7K 字符的网页抓取），
+会话末尾上下文约为 opencode 的 3 倍；每多一次调用就整体重发一次。
+
+### 注意事项
+
+- **方差很大，并非每轮都输**：第 3 轮 werkzeug 中 Hermes 20 次调用 / prompt 758K，
+  opencode 27 次 / 1,040K，opencode 反而更高。两轮均值会放大差距，单轮不可下结论。
+- 每轮新增上下文是由字符数粗估 token 反推，量级可信、精度有限。
+- opencode 的 `api_calls` 汇总字段恒为 1，上表调用次数是按消息级记录数出来的。
+
+### 若要压低 Hermes 消耗（按杠杆排序）
+
+1. 减少轮数：提高每轮工具批量（`parallel_tool_call_guidance` 已开，实际批量仍低）。
+2. 降低每次固定开销：精简常驻工具集 / MCP server、技能目录按需加载。
+3. 控制上下文：收紧 `tool_output.max_bytes`（现 50,000），
+   `compression.threshold_tokens`（现 450,000）可更早触发，大文件用定位读取代替整读。
+
 ## 存档
 - 汇总：`results/tasks.csv`(r1)、`results/tasks-r2.csv`、`results/tasks-r3.csv`、`results/summary-3rounds.csv`
 - 原始：`results/evidence/[rN-]<client>-<project>/`（usage.json、diff.patch、pytest.txt、meta.txt）
