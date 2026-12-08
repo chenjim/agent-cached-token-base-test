@@ -25,10 +25,10 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLIENTS = ("opencode", "pi", "hermes")
-PROJECTS = ("werkzeug", "pytest")
 COLS = ["round", "project", "client", "api_calls", "input", "output", "reasoning",
         "cache_read", "prompt_tokens", "cache_hit_rate", "total_tokens",
-        "cost_reported", "estimated_cost", "wall_sec", "tests_passed", "success"]
+        "cost_reported", "estimated_cost", "wall_sec", "tests_passed", "success",
+        "timeout"]
 
 
 def read_usage(path):
@@ -91,40 +91,52 @@ def main():
     args = ap.parse_args()
 
     out = args.out or os.path.join(ROOT, "results", f"tasks-r{args.round}.csv")
+    ev_root = os.path.join(ROOT, "results", "evidence")
+    prefix = f"r{args.round}-"
+    # 任务 id 里含连字符，客户端名固定，剩下的都算任务名
+    found = []
+    for name in sorted(os.listdir(ev_root)):
+        if not name.startswith(prefix):
+            continue
+        rest = name[len(prefix):]
+        client = next((c for c in CLIENTS if rest.startswith(c + "-")), None)
+        if not client:
+            continue
+        task = rest[len(client) + 1:]
+        found.append((client, task, os.path.join(ev_root, name)))
+
     rows = []
-    for client in CLIENTS:
-        for project in PROJECTS:
-            ev = os.path.join(ROOT, "results", "evidence",
-                              f"r{args.round}-{client}-{project}")
-            usage_path = os.path.join(ev, "usage.json")
-            if not os.path.exists(usage_path):
-                print(f"跳过（无 usage.json）: r{args.round}-{client}-{project}",
-                      file=sys.stderr)
-                continue
-            u = read_usage(usage_path)
-            if not u:
-                print(f"跳过（usage 为空）: {ev}", file=sys.stderr)
-                continue
-            meta = read_meta(os.path.join(ev, "meta.txt"))
-            try:
-                wall = int(float(meta.get("end", 0)) - float(meta.get("start", 0)))
-            except ValueError:
-                wall = 0
-            passed, ok = read_pytest(os.path.join(ev, "pytest.txt"))
-            prompt = u["input"] + u["cache_read"] + u["cache_write"]
-            rows.append({
-                "round": args.round, "project": project, "client": client,
-                # opencode 的调用次数在 session 汇总里没有意义，留空
-                "api_calls": "" if client == "opencode" else u["api_calls"],
-                "input": u["input"], "output": u["output"],
-                "reasoning": u["reasoning"], "cache_read": u["cache_read"],
-                "prompt_tokens": prompt,
-                "cache_hit_rate": round(u["cache_read"] / prompt * 100, 2) if prompt else 0,
-                "total_tokens": prompt + u["output"] + u["reasoning"],
-                "cost_reported": round(u["cost"], 9),
-                "estimated_cost": round(u["estimated"], 9),
-                "wall_sec": wall, "tests_passed": passed, "success": ok,
-            })
+    for client, project, ev in found:
+        usage_path = os.path.join(ev, "usage.json")
+        if not os.path.exists(usage_path):
+            print(f"跳过（无 usage.json）: r{args.round}-{client}-{project}",
+                  file=sys.stderr)
+            continue
+        u = read_usage(usage_path)
+        if not u:
+            print(f"跳过（usage 为空）: {ev}", file=sys.stderr)
+            continue
+        meta = read_meta(os.path.join(ev, "meta.txt"))
+        try:
+            wall = int(float(meta.get("end", 0)) - float(meta.get("start", 0)))
+        except ValueError:
+            wall = 0
+        passed, ok = read_pytest(os.path.join(ev, "pytest.txt"))
+        prompt = u["input"] + u["cache_read"] + u["cache_write"]
+        rows.append({
+            "round": args.round, "project": project, "client": client,
+            # opencode 的调用次数在 session 汇总里没有意义，留空
+            "api_calls": "" if client == "opencode" else u["api_calls"],
+            "input": u["input"], "output": u["output"],
+            "reasoning": u["reasoning"], "cache_read": u["cache_read"],
+            "prompt_tokens": prompt,
+            "cache_hit_rate": round(u["cache_read"] / prompt * 100, 2) if prompt else 0,
+            "total_tokens": prompt + u["output"] + u["reasoning"],
+            "cost_reported": round(u["cost"], 9),
+            "estimated_cost": round(u["estimated"], 9),
+            "wall_sec": wall, "tests_passed": passed, "success": ok,
+            "timeout": meta.get("timeout", "0"),
+        })
 
     with open(out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLS)

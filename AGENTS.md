@@ -59,6 +59,9 @@ ROUND=2 ./run/run_task.sh chyan werkzeug
 # 改推理档
 LEVEL=max ./run/run_task.sh pi pytest
 
+# 难档任务（根因隐蔽 / 跨模块），超时默认 1800s
+TASK_TIMEOUT=1800 ./run/run_task.sh opencode pytest-doctest-flags
+
 # 在自包含镜像里跑（构建方式见 docker/README.md）
 ./docker/build.sh
 docker run --rm -it -v "$PWD/results:/workspace/token-cached-pia-diffrent-agent/results" \

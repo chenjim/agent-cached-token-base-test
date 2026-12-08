@@ -1,0 +1,7 @@
+round=10
+start=0
+end=2700
+client=opencode
+task=werkzeug-host-validate
+timeout=1
+note=测试最终全绿(29 passed)但 opencode 进程未退出，45 分钟后人工终止；token 含空转

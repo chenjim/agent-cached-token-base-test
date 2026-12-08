@@ -207,8 +207,52 @@ MCP 工具），容器默认配置 13,090 字符。
 - pi 的 `hi` 探针在容器内只测到 1,628 prompt token，与宿主机 15,814 差 10 倍，
   怀疑与容器内没有 `~/.agents/AGENTS.md` 有关，未作为结论依据。
 
+## 第 10 轮：难档试点（2026-12-08）
+
+易档两个任务（`werkzeug` / `pytest`）的问题是**区分度不足**：R7–R9 三轮里
+opencode 与 hermes 在 werkzeug 上只差 1%（812K vs 804K），而 opencode 自身轮间
+波动就有 39%。于是按「根因隐蔽 / 跨模块 / 需多轮验证」补了两个难档任务试点。
+
+| 任务 | 端 | 调用 | prompt | output | reasoning | 总 token | 命中率 | 成本 | 耗时 | 测试 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| pytest-doctest-flags | opencode | – | 577,733 | 3,116 | 6,043 | 586,892 | 93.65% | $0.01262 | 476s | 160 passed |
+| pytest-doctest-flags | pi | 12 | 167,346 | 4,143 | 1,996 | 173,485 | 88.11% | $0.00711 | 93s | 160 passed |
+| pytest-doctest-flags | hermes | 9 | 241,594 | 4,295 | 2,963 | 248,852 | 84.51% | $0.01058 | 113s | 160 passed |
+| werkzeug-host-validate | opencode | – | 681,880 | 5,551 | 2,571 | 690,002 | 93.37% | $0.01356 | 2700s* | 29 passed |
+| werkzeug-host-validate | pi | 16 | 242,524 | 4,838 | 2,593 | 249,955 | 90.25% | $0.00866 | 121s | 29 passed |
+| werkzeug-host-validate | hermes | 33 | 1,505,042 | 15,597 | 7,228 | 1,527,867 | 95.48% | $0.02820 | 1306s | 29 passed |
+
+\* opencode 在 host-validate 上把测试改到全绿后进程仍不退出，45 分钟后人工终止；
+这 69 万 token 里含大量空转，`meta.txt` 记 `timeout=1`。
+
+### 难度确实上来了
+
+与易档任务（r7–r9 中位数）比，同一端的消耗变化：
+
+| 端 | 易档 pytest → doctest-flags | 易档 werkzeug → host-validate |
+|---|---|---|
+| opencode | 174K → 587K（**3.4×**） | 737K → 690K（0.94×） |
+| pi | 121K → 173K（1.4×） | 245K → 250K（1.0×） |
+| hermes | 303K → 249K（0.8×） | 797K → 1,528K（**1.9×**） |
+
+端间差距也随之拉开：doctest-flags 上 opencode 是 pi 的 3.4 倍（易档 pytest 只有 1.35 倍），
+host-validate 上 hermes 是 pi 的 6.1 倍（易档 werkzeug 只有 3.3 倍）。
+
+### 两个可复现的行为差异
+
+1. **opencode 卡死**：host-validate 测试已全绿，进程仍不退出。已给 `run_task.sh`
+   加 `TASK_TIMEOUT`（默认 1800s）兜底，超时记 `timeout=1` 后照常跑测试与采集。
+2. **hermes 过度验证**：它不只跑目标文件，还反复跑全量套件（950 passed），并花时间
+   排查沙箱里本就失败的 dev-server 用例，最终 33 次调用、1306s、1.53M token。
+
+### 局限
+
+只有 1 轮，无法计算轮间 CV，也还没有失败样本（6/6 通过）。要判断难档任务是否
+真正可用，需要再跑 2 轮看稳定性。
+
 ## 存档
 - 汇总：`results/tasks.csv`(r1)、`results/tasks-r2.csv`、`results/tasks-r3.csv`、`results/summary-3rounds.csv`
 - 容器轮次：`results/tasks-r7.csv`～`tasks-r9.csv`、`results/summary-r7-9.csv`
+- 难档试点：`results/tasks-r10.csv`（pytest-doctest-flags / werkzeug-host-validate）
 - 原始：`results/evidence/[rN-]<client>-<project>/`（usage.json、diff.patch、pytest.txt、meta.txt）
 - pi 会话：`results/pi-sessions/`

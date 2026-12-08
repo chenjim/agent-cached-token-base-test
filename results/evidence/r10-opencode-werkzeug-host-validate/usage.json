@@ -1,0 +1,13 @@
+{
+  "client": "opencode",
+  "session_id": "ses_dabc78abaffeo7ZzCqRxIL9R5H",
+  "input": 45208,
+  "output": 5551,
+  "reasoning": 2571,
+  "cache_read": 636672,
+  "cache_write": 0,
+  "cost": 0.0,
+  "estimated_cost": 0.013564416,
+  "project": "werkzeug-host-validate",
+  "timeout": true
+}

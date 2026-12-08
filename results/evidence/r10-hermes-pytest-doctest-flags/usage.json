@@ -1,0 +1,17 @@
+{
+  "client": "hermes",
+  "project": "pytest-doctest-flags",
+  "session": "local-7a1dc3ea6beb67a3322d66b9fbadce18c0faf2c5273a2c736da21f8ad11e9201",
+  "models": [
+    {
+      "model": "deepseek-v4.1-flash",
+      "api_calls": 9,
+      "input": 37434,
+      "output": 4295,
+      "reasoning": 2963,
+      "cache_read": 204160,
+      "cache_write": 0,
+      "estimated_cost": 0.010582379999999999
+    }
+  ]
+}
