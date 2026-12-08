@@ -159,7 +159,56 @@ opencode 的 1.31 倍（历史中位数口径为 3.9 倍），再次说明单轮
 - opencode 没有可用的「调用次数」字段，CSV 里留空。
 - pi 的 7 次调用里 reasoning 单独计价已并入 `estimated_cost`。
 
+## 第 7–9 轮：容器内连跑三轮（2026-12-08）
+
+同一镜像 `agent-bench:latest`、默认配置连跑三轮（R7–R9），每轮 3 端 × 2 项目，
+18 次运行全部通过目标测试（werkzeug 215 passed；pytest 149 passed / 2 skipped）。
+逐轮明细见 `results/tasks-r7.csv`～`tasks-r9.csv`，汇总见 `results/summary-r7-9.csv`。
+
+| 项目 | client | r7 | r8 | r9 | 中位数 | 成本均值 | 命中率均值 | 耗时均值 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| werkzeug | opencode | 737,403 | 540,995 | 1,156,639 | 737,403 | $0.01487 | 92.19% | 127s |
+| werkzeug | pi | 246,192 | 245,333 | 198,520 | 245,333 | $0.00815 | 88.14% | 150s |
+| werkzeug | hermes | 966,141 | 796,685 | 649,116 | 796,685 | $0.01784 | 93.10% | 410s |
+| pytest | opencode | 174,031 | 188,200 | 166,624 | 174,031 | $0.00545 | 87.78% | 52s |
+| pytest | pi | 111,289 | 159,643 | 120,651 | 120,651 | $0.00731 | 80.57% | 72s |
+| pytest | hermes | 251,767 | 328,704 | 303,243 | 303,243 | $0.01149 | 87.14% | 100s |
+
+与宿主机 r1–r3 中位数相比：opencode 1.73× / 0.59×，pi 0.50× / 0.44×，
+hermes 0.48× / 0.37×（werkzeug / pytest）。
+
+### 关键差异：宿主机轮次用的是**个性化配置**，不是默认配置
+
+用 `hi` 空任务量固定开销（system prompt + 工具 schema + 注入内容）：
+
+| 端 | 宿主机 prompt | 容器默认配置 prompt | 变化 |
+|---|---:|---:|---:|
+| opencode | 16,388 | 6,499 | 0.40× |
+| hermes | 24,348 | 10,421 | 0.43× |
+| pi | 15,814 | 单次探针结果异常，未采用 | – |
+
+Hermes 的 system prompt 实测：宿主机 46,338 字符（SOUL.md、记忆、技能目录、
+MCP 工具），容器默认配置 13,090 字符。
+
+也就是说，宿主机轮次里 Hermes 的「明显更费」有相当一部分来自本地个性化配置：
+64 个工具、MCP server（hindsight / jim-search / playwright 等）、技能与记忆注入。
+换成默认配置后，每次调用固定开销降到约 43%，三端差距从 3–4 倍收敛到
+**1.1 倍（werkzeug）和 1.7 倍（pytest）**——Hermes 仍是最高的，且耗时也最长
+（410s vs opencode 127s），但已不再是数量级差异。
+
+### 本轮口径与环境注意
+
+- 三端成本统一用 `estimated_cost`：opencode 2.4.4 的 `session_v2.cost` 与消息级
+  `cost` 实测恒为 0，Hermes 的 `actual_cost_usd` 也为 0。
+- 容器内没有配代理，opencode 在 R8/R9 尝试 `WebFetch` / `WebSearch` 访问 GitHub
+  均失败（宿主机轮次可联网），会略微增加该端 token 与噪声。
+- R9 的 `opencode / werkzeug` 一次 `opencode run` 返回非零（网页工具报错），
+  但修复已完成、测试通过；本轮从保留下来的容器里补采了证据与用量，未作废。
+- pi 的 `hi` 探针在容器内只测到 1,628 prompt token，与宿主机 15,814 差 10 倍，
+  怀疑与容器内没有 `~/.agents/AGENTS.md` 有关，未作为结论依据。
+
 ## 存档
 - 汇总：`results/tasks.csv`(r1)、`results/tasks-r2.csv`、`results/tasks-r3.csv`、`results/summary-3rounds.csv`
+- 容器轮次：`results/tasks-r7.csv`～`tasks-r9.csv`、`results/summary-r7-9.csv`
 - 原始：`results/evidence/[rN-]<client>-<project>/`（usage.json、diff.patch、pytest.txt、meta.txt）
 - pi 会话：`results/pi-sessions/`
