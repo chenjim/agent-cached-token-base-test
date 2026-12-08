@@ -15,7 +15,15 @@ set -euo pipefail
 ROUND=${ROUND:?用法: ROUND=7 ./docker/run_round.sh}
 IMAGE=${IMAGE:-agent-bench:latest}
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-CLIENTS=${*:-opencode pi hermes}
+ARGS=${*:-opencode pi hermes}
+# 支持 "client" 或 "client:project"；裸 client 表示两个项目都跑
+PAIRS=""
+for arg in $ARGS; do
+  case "$arg" in
+    *:*) PAIRS="$PAIRS $arg" ;;
+    *)   for p in werkzeug pytest; do PAIRS="$PAIRS $arg:$p"; done ;;
+  esac
+done
 NAME="bench-r${ROUND}-$(date +%s)"
 
 mkdir -p "$ROOT/results"
@@ -27,7 +35,7 @@ docker run -d --name "$NAME" \
 
 run_inside() {
   # docker exec 不经过 entrypoint，凭据环境要自己加载
-  docker exec -e ROUND="$ROUND" -e CLIENTS="$CLIENTS" "$NAME" bash -lc "
+  docker exec -e ROUND="$ROUND" -e PAIRS="$PAIRS" "$NAME" bash -lc "
 set -a; [ -f \"\$HOME/.config/bench/opencode-go.env\" ] && . \"\$HOME/.config/bench/opencode-go.env\"; set +a
 $1"
 }
@@ -77,8 +85,9 @@ else:  # pi：按会话文件 mtime 落在本次任务时间窗内挑选
 if data:
     json.dump(data, open(os.path.join(ev, "usage.json"), "w"),
               indent=2, ensure_ascii=False)
-    print("    usage.json -> api_calls=%s estimated_cost=%.6f"
-          % (data.get("api_calls", "-"), data.get("estimated_cost", 0) or 0))
+    est = data.get("estimated_cost") or sum(m.get("estimated_cost", 0) for m in data.get("models", []))
+    calls = data.get("api_calls") or sum(m.get("api_calls", 0) for m in data.get("models", []))
+    print("    usage.json -> api_calls=%s estimated_cost=%.6f" % (calls or "-", est or 0))
 else:
     print("    !! 没采到用量记录")
 PY
@@ -92,20 +101,19 @@ run_inside "
 set -uo pipefail
 cd /workspace/token-cached-pia-diffrent-agent
 $COLLECT_FN
-for client in $CLIENTS; do
-  for project in werkzeug pytest; do
-    ev=results/evidence/r\${ROUND}-\${client}-\${project}
-    workdir=/workspace/token-cached-pia-diffrent-agent/work/r\${ROUND}-\${client}-\${project}
-    echo \"=== r\${ROUND} \$client / \$project ===\"
-    start=\$(date +%s)
-    if ./run/run_task.sh \"\$client\" \"\$project\"; then
-      end=\$(date +%s)
-      collect_one \"\$client\" \"\$project\" \"\$workdir\" \"\$start\" \"\$end\" \"\$ev\"
-    else
-      echo \"!! r\${ROUND} \$client / \$project 任务失败，跳过采集\"
-      exit 3
-    fi
-  done
+for pair in $PAIRS; do
+  client=\${pair%%:*}; project=\${pair##*:}
+  ev=results/evidence/r\${ROUND}-\${client}-\${project}
+  workdir=/workspace/token-cached-pia-diffrent-agent/work/r\${ROUND}-\${client}-\${project}
+  echo \"=== r\${ROUND} \$client / \$project ===\"
+  start=\$(date +%s)
+  if ./run/run_task.sh \"\$client\" \"\$project\"; then
+    end=\$(date +%s)
+    collect_one \"\$client\" \"\$project\" \"\$workdir\" \"\$start\" \"\$end\" \"\$ev\"
+  else
+    echo \"!! r\${ROUND} \$client / \$project 任务失败，跳过采集\"
+    exit 3
+  fi
 done
 "
 STATUS=$?
