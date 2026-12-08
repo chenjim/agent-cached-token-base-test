@@ -1,0 +1,7 @@
+round=12
+start=1796717330
+end=1796717413
+client=opencode
+timeout=0
+task=pytest-doctest-flags
+workdir=/workspace/token-cached-pia-diffrent-agent/work/r12-opencode-pytest-doctest-flags

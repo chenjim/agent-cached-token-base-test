@@ -1,0 +1,7 @@
+round=11
+start=1796714726
+end=1796715927
+client=opencode
+timeout=1
+task=werkzeug-host-validate
+workdir=/workspace/token-cached-pia-diffrent-agent/work/r11-opencode-werkzeug-host-validate

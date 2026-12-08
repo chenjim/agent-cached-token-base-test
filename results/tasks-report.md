@@ -250,9 +250,51 @@ host-validate 上 hermes 是 pi 的 6.1 倍（易档 werkzeug 只有 3.3 倍）�
 只有 1 轮，无法计算轮间 CV，也还没有失败样本（6/6 通过）。要判断难档任务是否
 真正可用，需要再跑 2 轮看稳定性。
 
+## 第 11–12 轮：难档任务的稳定性（2026-12-08）
+
+同一批难档任务再跑两轮（R11 超时上限 1200s、R12 1800s），18 次运行全部通过，
+总成本 $0.2241。逐轮明细见 `results/tasks-r10.csv`～`tasks-r12.csv`。
+
+| 任务 | 端 | r10 | r11 | r12 | 均值 | CV | 超时次数 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| pytest-doctest-flags | opencode | 586,892 | 253,687 | 293,192 | 377,924 | 48.2% | 0 |
+| pytest-doctest-flags | pi | 173,485 | 211,049 | 246,106 | 210,213 | 17.3% | 0 |
+| pytest-doctest-flags | hermes | 248,852 | 445,903 | 264,560 | 319,772 | 34.2% | 0 |
+| werkzeug-host-validate | opencode | 690,002 | 795,165 | 1,087,920 | 857,696 | 24.0% | 2 |
+| werkzeug-host-validate | pi | 249,955 | 416,840 | 194,740 | 287,178 | 40.3% | 0 |
+| werkzeug-host-validate | hermes | 1,527,867 | 652,889 | 962,543 | 1,047,766 | 42.3% | 1 |
+
+### 区分度（`collect/difficulty_report.py`）
+
+| 任务 | 对比 | 均值比 | 区间重叠 | 差距/CV | 判定 |
+|---|---|---:|---|---:|---|
+| doctest-flags | opencode vs pi | 1.80× | 否 | 3.73 | 可区分 |
+| doctest-flags | pi vs hermes | 1.52× | 否 | 4.44 | 可区分 |
+| doctest-flags | opencode vs hermes | 1.18× | 是 | 2.45 | 勉强 |
+| host-validate | opencode vs pi | 2.99× | 否 | 7.42 | 可区分 |
+| host-validate | pi vs hermes | 3.65× | 否 | 8.62 | 可区分 |
+| host-validate | opencode vs hermes | 1.22× | 是 | 2.88 | 勉强 |
+
+结论：
+
+1. **pi 与另外两端的差距已经稳定可分**（区间不重叠，差距是轮间 CV 的 3.7–8.6 倍）；
+   易档任务上这个比值只有 1 倍上下，压不出差异。
+2. **opencode 与 hermes 仍然分不开**（1.18× / 1.22×，区间重叠）。两端的 token 消耗
+   都受「验证策略」支配：opencode 容易反复重跑，hermes 倾向于跑全量套件。
+3. **仍然没有失败样本**：18 次全部通过。难档任务抬高了成本与方差，但没有在
+   正确性维度上分出胜负。
+4. **opencode 在 host-validate 上 2/3 轮卡死**（R10 人工终止于 45 分钟、R11 触发
+   1200s 上限；R12 正常 426s 完成）。这是稳定复现的行为缺陷，不是测量噪声。
+
+### 环境说明
+
+- R11 的 hermes / host-validate 被 1200s 上限截断（R10 实测需 1306s），其 653K 是下界；
+  R12 已放宽回 1800s。
+- 容器内无代理，opencode 反复尝试 `WebFetch` 抓 GitHub 并失败，会额外消耗 token。
+
 ## 存档
 - 汇总：`results/tasks.csv`(r1)、`results/tasks-r2.csv`、`results/tasks-r3.csv`、`results/summary-3rounds.csv`
 - 容器轮次：`results/tasks-r7.csv`～`tasks-r9.csv`、`results/summary-r7-9.csv`
-- 难档试点：`results/tasks-r10.csv`（pytest-doctest-flags / werkzeug-host-validate）
+- 难档试点：`results/tasks-r10.csv`～`tasks-r12.csv`（pytest-doctest-flags / werkzeug-host-validate）
 - 原始：`results/evidence/[rN-]<client>-<project>/`（usage.json、diff.patch、pytest.txt、meta.txt）
 - pi 会话：`results/pi-sessions/`

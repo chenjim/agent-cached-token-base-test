@@ -1,0 +1,7 @@
+round=11
+start=1796714563
+end=1796714726
+client=hermes
+timeout=0
+task=pytest-doctest-flags
+workdir=/workspace/token-cached-pia-diffrent-agent/work/r11-hermes-pytest-doctest-flags

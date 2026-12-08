@@ -1,0 +1,7 @@
+round=11
+start=1796714439
+end=1796714562
+client=pi
+timeout=0
+task=pytest-doctest-flags
+workdir=/workspace/token-cached-pia-diffrent-agent/work/r11-pi-pytest-doctest-flags
