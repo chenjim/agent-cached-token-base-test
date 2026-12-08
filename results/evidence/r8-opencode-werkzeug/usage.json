@@ -1,0 +1,12 @@
+{
+  "client": "opencode",
+  "session_id": "ses_dac0b695fffekTyUto30JMW0so",
+  "input": 42827,
+  "output": 3356,
+  "reasoning": 1628,
+  "cache_read": 493184,
+  "cache_write": 0,
+  "cost": 0.0,
+  "estimated_cost": 0.010894002,
+  "project": "werkzeug"
+}

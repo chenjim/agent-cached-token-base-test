@@ -1,0 +1,12 @@
+{
+  "client": "opencode",
+  "session_id": "ses_dabf36aa7ffeekng00QaLnR95M",
+  "input": 22895,
+  "output": 2202,
+  "reasoning": 1111,
+  "cache_read": 140416,
+  "cache_write": 0,
+  "cost": 0.0,
+  "estimated_cost": 0.005843297999999999,
+  "project": "pytest"
+}

@@ -1,0 +1,17 @@
+{
+  "client": "hermes",
+  "project": "pytest",
+  "session": "local-b2e771cc423a491b89de51d352895c740dc20d2f63e48de1791306da663683d5",
+  "models": [
+    {
+      "model": "deepseek-v4.1-flash",
+      "api_calls": 12,
+      "input": 34493,
+      "output": 5989,
+      "reasoning": 3561,
+      "cache_read": 259200,
+      "cache_write": 0,
+      "estimated_cost": 0.01168155
+    }
+  ]
+}

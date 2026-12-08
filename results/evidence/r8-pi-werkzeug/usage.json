@@ -1,0 +1,12 @@
+{
+  "client": "pi",
+  "file": "results/pi-sessions/2026-12-08T04-43-46-712Z_01a253f7-0297-7090-abb4-af9756dec42f.jsonl",
+  "api_calls": 17,
+  "input": 26458,
+  "output": 5239,
+  "reasoning": 1284,
+  "cache_read": 212352,
+  "cache_write": 0,
+  "estimated_cost": 0.008519556000000001,
+  "project": "werkzeug"
+}

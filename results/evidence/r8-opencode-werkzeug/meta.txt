@@ -1,0 +1,6 @@
+round=8
+start=1796704867
+end=1796704983
+client=opencode
+project=werkzeug
+workdir=/workspace/token-cached-pia-diffrent-agent/work/r8-opencode-werkzeug
