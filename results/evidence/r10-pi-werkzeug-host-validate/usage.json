@@ -1,0 +1,12 @@
+{
+  "client": "pi",
+  "file": "results/pi-sessions/2026-12-08T06-45-58-401Z_01a25466-e1ff-733b-9787-3c1f27421a94.jsonl",
+  "api_calls": 16,
+  "input": 23644,
+  "output": 4838,
+  "reasoning": 2593,
+  "cache_read": 218880,
+  "cache_write": 0,
+  "estimated_cost": 0.008661839999999999,
+  "project": "werkzeug-host-validate"
+}

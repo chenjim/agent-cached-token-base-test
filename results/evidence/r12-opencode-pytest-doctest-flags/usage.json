@@ -1,0 +1,12 @@
+{
+  "client": "opencode",
+  "session_id": "ses_dab4d3e9dffe9NHFTj4uGMDY3p",
+  "input": 36938,
+  "output": 1717,
+  "reasoning": 1993,
+  "cache_read": 252544,
+  "cache_write": 0,
+  "cost": 0.0,
+  "estimated_cost": 0.008524332,
+  "project": "pytest-doctest-flags"
+}

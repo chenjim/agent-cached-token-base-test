@@ -1,0 +1,17 @@
+{
+  "client": "hermes",
+  "project": "werkzeug-host-validate",
+  "session": "local-d7f1ee67064a56b6890a59a2585a64809604bbcd8f6d667510c07999070eb8e9",
+  "models": [
+    {
+      "model": "deepseek-v4.1-flash",
+      "api_calls": 33,
+      "input": 67986,
+      "output": 15597,
+      "reasoning": 7228,
+      "cache_read": 1437056,
+      "cache_write": 0,
+      "estimated_cost": 0.028204068
+    }
+  ]
+}

@@ -17,10 +17,14 @@ def est_cost(inp,out,rs,cr,cw):
 def collect_opencode(project, since):
     db=os.path.expanduser("~/.local/share/opencode/opencode.db")
     con=sqlite3.connect(db)
-    rows=con.execute("""
+    # opencode 2.x 把汇总列搬到 session_v2；旧版（1.x）在 session 表
+    table="session_v2" if con.execute(
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='session_v2'"
+    ).fetchone()[0] else "session"
+    rows=con.execute(f"""
       SELECT id,directory,time_created,tokens_input,tokens_output,tokens_reasoning,
              tokens_cache_read,tokens_cache_write,cost
-      FROM session
+      FROM {table}
       WHERE directory=? AND time_created>=?
       ORDER BY time_created DESC
     """,(project,since*1000)).fetchall()
@@ -80,6 +84,7 @@ if __name__=="__main__":
     if args.client in ("hermes","all"):
         res["hermes"]=collect_hermes(args.project,args.since)
     if args.client in ("pi","all"):
-        sd=args.pi_session_dir or "/vol1/1000/Project/agent-cached-token-base-test/results/pi-sessions"
+        sd=args.pi_session_dir or os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"results","pi-sessions")
         res["pi"]=collect_pi(sd,args.since)
     print(json.dumps(res,indent=2,ensure_ascii=False))

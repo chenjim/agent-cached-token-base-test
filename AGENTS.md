@@ -10,12 +10,20 @@ token 消耗、缓存命中率、成本与耗时。
 ## 目录结构
 ```
 projects/base/{werkzeug,pytest}   干净基线仓库（gitignore，需自行 clone）
-tasks/<project>-task.md           任务定义：PR、base commit、目标测试、Prompt
-tasks/patches/<project>-tests.patch  仅含 tests 的 patch，让测试先失败
+tasks/<task>-task.md              任务定义：PR、base commit、目标测试、Prompt
+tasks/patches/<task>-tests.patch  仅含 tests 的 patch，让测试先失败
+                                  易档：werkzeug / pytest；难档：pytest-doctest-flags /
+                                  pytest-tmpdir-race / werkzeug-host-validate
 run/common.sh                     模型/档位变量、BASE_COMMIT 映射、prepare_workdir
-run/run_task.sh                   单次任务运行（client × project）
+run/run_task.sh                   单次任务运行（client × task）
 run/run_hi_baseline.sh            hi 空任务基准（量化固定开销）
+run/usage_proxy.py                chyan 用量采集代理（补 usage 字段后转发）
+
 collect/collect.py                usage 采集 + 成本估算
+collect/summarize_round.py        单轮 evidence → results/tasks-rN.csv
+collect/summarize_rounds.py       多轮汇总（中位数/均值）→ summary-rA-B.csv
+collect/difficulty_report.py      区分度评估：轮间 CV vs 端间差距
+docker/                           三端基准镜像（Dockerfile / build.sh / README.md）
 results/baseline-hi.csv           hi 空任务固定开销
 results/tasks.csv                 r1 汇总
 results/tasks-r2.csv              r2 汇总
@@ -49,9 +57,18 @@ python3 -m venv .venv
 ROUND=2 ./run/run_task.sh opencode werkzeug
 ROUND=2 ./run/run_task.sh pi pytest
 ROUND=2 ./run/run_task.sh hermes werkzeug
+ROUND=2 ./run/run_task.sh chyan werkzeug
 
 # 改推理档
 LEVEL=max ./run/run_task.sh pi pytest
+
+# 难档任务（根因隐蔽 / 跨模块），超时默认 1800s
+TASK_TIMEOUT=1800 ./run/run_task.sh opencode pytest-doctest-flags
+
+# 在自包含镜像里跑（构建方式见 docker/README.md）
+./docker/build.sh
+docker run --rm -it -v "$PWD/results:/workspace/token-cached-pia-diffrent-agent/results" \
+  agent-bench:latest
 ```
 
 ## 两套基准
@@ -82,6 +99,10 @@ total_tokens  = prompt_tokens + output + reasoning
   （`session list` 需在对应 work 目录里跑，数据按项目隔离）
 - pi：解析 `results/pi-sessions/*.jsonl` 的 `message.usage`，逐次累加
 - Hermes：`sqlite3 ~/.hermes/state.db` 查 `session_model_usage`，按 `cwd` 关联 `sessions`
+- chyan：本机 CLI 不解析、也不落库 cache token，必须经 `run/usage_proxy.py`
+  转发到 opencode-go（代理补 `stream_options.include_usage` 与 `x-opencode-session`，
+  主请求补 `reasoning_effort=max`），逐次 usage 存 `evidence/<run>/usage.jsonl`；
+  `reasoning_effort=none` 的标题生成调用属辅助开销，不计入主表
 - 成本：opencode/pi 用 provider 导出值；Hermes `actual_cost_usd=0`，统一用
   `~/.pi/agent/models-store.json` 单价估算（reasoning 按 output 单价）
 
@@ -95,13 +116,26 @@ total_tokens  = prompt_tokens + output + reasoning
 - **opencode 导出 cost 与按单价自算差约 3%**（结算舍入），对账以账单为准。
 - pi 的 `cost` 不含 reasoning 单独计价，跨端比较用 `estimated_cost`。
 - pytest 测试需要 `src/_pytest/_version.py`，由 `prepare_workdir` 生成（代替 setuptools-scm）。
+- 本机跑 werkzeug 全量套件会卡在 `tests/middleware/test_http_proxy.py`；
+  chyan 的 bash 超时只杀直接子进程，`cmd | tail` 的孙进程会吊住管道。
+  遇到卡死可手动 kill 残留 pytest，chyan 会继续；基准提示词只要求目标测试。
+- chyan 数据根用 `results/chyan-home`（含密钥，已 gitignore），不要指向 `~/.chyan`。
 
 ## 新增任务
 1. 找 merged PR：有明确 bug、改 2–4 个源文件、测试可在 5 分钟内跑完。
-2. 取 PR 的 `baseRefOid` 作为 base commit，写入 `run/common.sh` 的 `BASE_COMMIT`。
-3. `git diff <base> <pr> -- tests/` 生成 `tasks/patches/<project>-tests.patch`。
-4. 在 `tasks/<project>-task.md` 写元信息与 Prompt（Prompt 从 `## Prompt` 下的代码块提取）。
-5. 手动验证：测试初始失败、`PYTHONPATH=$PWD/src .venv/bin/python -m pytest ...` 可运行。
+2. **base commit 取 PR 合并提交的第一父**（`git log -1 --format=%P <merge-commit>`），
+   不要用 `baseRefOid`——那是 PR 建立时的 main，`diff base..merge` 会混入同期其他 PR。
+3. `git diff <merge>^1 <merge> -- tests/`（pytest 是 `testing/`）生成
+   `tasks/patches/<task>-tests.patch`。
+4. 在 `run/common.sh` 里加三处：`BASE_COMMIT[<task>]`、`test_cmd` 分支、
+   任务 id 用 `<project>-<slug>`（如 `pytest-doctest-flags`），项目由前缀推断。
+5. 在 `tasks/<task>-task.md` 写元信息与 Prompt（Prompt 从 `## Prompt` 下的代码块提取）。
+6. 手动验证：测试初始失败；再应用 PR 的 src 改动确认能全绿、连跑 5 次不闪断
+   （防 flaky 任务）。
+
+现有任务难度分档：`werkzeug` / `pytest` 属易档（单点修改、100% 通过）；
+`pytest-doctest-flags`（根因隐蔽）、`pytest-tmpdir-race`（并发清理竞态）、
+`werkzeug-host-validate`（跨 sansio + wsgi）是难档试点。
 
 ## 提交约定
 - 只改工作区，不自动 push。

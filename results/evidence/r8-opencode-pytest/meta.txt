@@ -1,0 +1,6 @@
+round=8
+start=1796704983
+end=1796705026
+client=opencode
+project=pytest
+workdir=/workspace/token-cached-pia-diffrent-agent/work/r8-opencode-pytest

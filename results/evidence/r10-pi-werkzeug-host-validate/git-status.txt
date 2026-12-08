@@ -1,0 +1,4 @@
+ M CHANGES.rst
+ M src/werkzeug/sansio/request.py
+ M src/werkzeug/sansio/utils.py
+ M src/werkzeug/wsgi.py

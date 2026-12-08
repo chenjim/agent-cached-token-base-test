@@ -1,0 +1,4 @@
+# 构建产物与含密钥的临时上下文（本文件位于 docker/ 内，路径相对此处）
+/.context
+/.assets
+/.hermes-skel

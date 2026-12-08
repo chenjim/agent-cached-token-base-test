@@ -1,0 +1,2 @@
+ M src/_pytest/doctest.py
+?? changelog/9924.bugfix.rst

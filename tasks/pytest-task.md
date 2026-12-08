@@ -9,7 +9,7 @@
 ## 运行命令
 ```bash
 cd work/<client>-pytest
-PYTHONPATH=$PWD/src /vol1/1000/Project/agent-cached-token-base-test/.venv/bin/python -m pytest testing/test_junitxml.py -q
+PYTHONPATH=$PWD/src ../../.venv/bin/python -m pytest testing/test_junitxml.py -q
 ```
 
 ## 验收
@@ -27,7 +27,7 @@ attributes of tens of thousands of characters, which some XML parsers reject.
 The attribute should be shortened while the element text keeps the full report.
 
 Run the tests with:
-  PYTHONPATH=$PWD/src /vol1/1000/Project/agent-cached-token-base-test/.venv/bin/python -m pytest testing/test_junitxml.py -q
+  PYTHONPATH=$PWD/src ../../.venv/bin/python -m pytest testing/test_junitxml.py -q
 
 Right now the test module fails to import because `_pytest.junitxml.shorten_message`
 does not exist. Implement it and fix the library source under src/_pytest/ so

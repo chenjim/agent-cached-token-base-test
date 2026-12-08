@@ -1,0 +1,6 @@
+round=8
+start=1796706076
+end=1796706160
+client=hermes
+project=pytest
+workdir=/workspace/token-cached-pia-diffrent-agent/work/r8-hermes-pytest

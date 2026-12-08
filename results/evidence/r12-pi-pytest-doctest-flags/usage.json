@@ -1,0 +1,12 @@
+{
+  "client": "pi",
+  "file": "results/pi-sessions/2026-12-08T08-10-13-684Z_01a254b4-0534-7014-a650-ef593252b011.jsonl",
+  "api_calls": 11,
+  "input": 31578,
+  "output": 3293,
+  "reasoning": 1315,
+  "cache_read": 209920,
+  "cache_write": 0,
+  "estimated_cost": 0.00813126,
+  "project": "pytest-doctest-flags"
+}

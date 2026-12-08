@@ -1,0 +1,7 @@
+round,project,client,api_calls,input,output,reasoning,cache_read,prompt_tokens,cache_hit_rate,total_tokens,cost_reported,estimated_cost,wall_sec,tests_passed,success,timeout
+10,pytest-doctest-flags,hermes,9,37434,4295,2963,204160,241594,84.51,248852,0,0.01058238,113,160,True,0
+10,werkzeug-host-validate,hermes,33,67986,15597,7228,1437056,1505042,95.48,1527867,0,0.028204068,1306,29,True,0
+10,pytest-doctest-flags,opencode,,36677,3116,6043,541056,577733,93.65,586892,0,0.012620118,476,160,True,0
+10,werkzeug-host-validate,opencode,,45208,5551,2571,636672,681880,93.37,690002,0,0.013564416,2700,29,True,1
+10,pytest-doctest-flags,pi,12,19890,4143,1996,147456,167346,88.11,173485,0,0.007109268,93,160,True,0
+10,werkzeug-host-validate,pi,16,23644,4838,2593,218880,242524,90.25,249955,0,0.00866184,121,29,True,0
