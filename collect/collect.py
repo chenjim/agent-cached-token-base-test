@@ -17,10 +17,14 @@ def est_cost(inp,out,rs,cr,cw):
 def collect_opencode(project, since):
     db=os.path.expanduser("~/.local/share/opencode/opencode.db")
     con=sqlite3.connect(db)
-    rows=con.execute("""
+    # opencode 2.x 把汇总列搬到 session_v2；旧版（1.x）在 session 表
+    table="session_v2" if con.execute(
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='session_v2'"
+    ).fetchone()[0] else "session"
+    rows=con.execute(f"""
       SELECT id,directory,time_created,tokens_input,tokens_output,tokens_reasoning,
              tokens_cache_read,tokens_cache_write,cost
-      FROM session
+      FROM {table}
       WHERE directory=? AND time_created>=?
       ORDER BY time_created DESC
     """,(project,since*1000)).fetchall()
