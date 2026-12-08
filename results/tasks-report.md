@@ -133,6 +133,32 @@ Hermes 累积工具输出为 opencode 的 1.5 倍（多读了文件，且多出 
 3. 控制上下文：收紧 `tool_output.max_bytes`（现 50,000），
    `compression.threshold_tokens`（现 450,000）可更早触发，大文件用定位读取代替整读。
 
+## 第 7 轮：容器内重测（2026-12-08）
+
+用 `docker/run_round.sh` 在自包含镜像 `agent-bench:latest` 里重跑 3 端 × 2 项目（R7）。
+镜像内三端版本：opencode 2.4.4、pi 1.4.0、Hermes v0.23.6，同一模型同一档位。
+
+| 项目 | client | 调用 | input | output | reasoning | cache_read | prompt | 总 token | 命中率 | 估算成本 | 耗时 | 测试 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| werkzeug | opencode | – | 66,474 | 5,066 | 2,055 | 663,808 | 730,282 | 737,403 | 90.90% | $0.01624 | 137s | 215 passed |
+| werkzeug | pi | 14 | 28,220 | 5,345 | 1,171 | 211,456 | 239,676 | 246,192 | 88.23% | $0.00878 | 86s | 215 passed |
+| werkzeug | hermes | 26 | 58,651 | 7,610 | 3,624 | 896,256 | 954,907 | 966,141 | 93.86% | $0.01823 | 382s | 215 passed |
+| pytest | opencode | – | 22,859 | 1,818 | 1,258 | 148,096 | 170,955 | 174,031 | 86.63% | $0.00572 | 58s | 149 passed |
+| pytest | pi | 7 | 28,003 | 3,411 | 1,667 | 78,208 | 106,211 | 111,289 | 73.63% | $0.00748 | 62s | 149 passed |
+| pytest | hermes | 9 | 33,452 | 7,258 | 5,105 | 205,952 | 239,404 | 251,767 | 86.03% | $0.01305 | 103s | 149 passed |
+
+与 r1–r3 中位数相比：opencode werkzeug 1.73 倍、pytest 0.59 倍；pi 0.50 / 0.40 倍；
+hermes 0.58 / 0.30 倍。**这一轮多数端反而低于历史中位数**，hermes 在 werkzeug 上只是
+opencode 的 1.31 倍（历史中位数口径为 3.9 倍），再次说明单轮方差主导、hermes 的
+高消耗是「上不封顶」而非每次都高。
+
+口径变化（本轮起）：
+
+- opencode 2.4.4 的 `session_v2.cost` / 消息级 `cost` 恒为 0，成本一律用
+  `estimated_cost`（按 pi 模型目录里的 opencode-go 单价估算）；三端成本因此同口径可比。
+- opencode 没有可用的「调用次数」字段，CSV 里留空。
+- pi 的 7 次调用里 reasoning 单独计价已并入 `estimated_cost`。
+
 ## 存档
 - 汇总：`results/tasks.csv`(r1)、`results/tasks-r2.csv`、`results/tasks-r3.csv`、`results/summary-3rounds.csv`
 - 原始：`results/evidence/[rN-]<client>-<project>/`（usage.json、diff.patch、pytest.txt、meta.txt）

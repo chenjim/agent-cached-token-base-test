@@ -1,0 +1,82 @@
+diff --git a/src/_pytest/junitxml.py b/src/_pytest/junitxml.py
+index 06bb9fd..20191e3 100644
+--- a/src/_pytest/junitxml.py
++++ b/src/_pytest/junitxml.py
+@@ -69,6 +69,50 @@ def bin_xml_escape(arg: object) -> str:
+     return re.sub(illegal_xml_re, repl, str(arg))
+ 
+ 
++_SHORTENED_MESSAGE_BUDGET = 500
++
++
++def shorten_message(message: str, budget: int = _SHORTENED_MESSAGE_BUDGET) -> str:
++    r"""Shorten a message for use in an XML attribute.
++
++    Some XML parsers reject attributes with tens of thousands of characters,
++    so messages which do not fit in ``budget`` characters are cut down, on
++    line boundaries where possible.  The full message is still written to the
++    element text, hence the marker pointing there.
++
++    Shortening must happen before :func:`bin_xml_escape`, so that escape
++    sequences are never cut in half.
++    """
++    if len(message) <= budget:
++        return message
++
++    lines = message.splitlines()
++    kept: list[str] = []
++    length = 0
++    for line in lines:
++        # The "+ 1" accounts for the newline separating the kept lines.
++        needed = len(line) + 1 if kept else len(line)
++        if length + needed > budget:
++            break
++        kept.append(line)
++        length += needed
++
++    if kept:
++        remaining = len(lines) - len(kept)
++    else:
++        # Not even the first line fits: cut it mid-line.
++        kept = [lines[0][:budget] + "..."]
++        remaining = len(lines) - 1
++
++    if remaining:
++        plural = "" if remaining == 1 else "s"
++        kept.append(f"[+{remaining} more line{plural}; full report in element text]")
++    else:
++        kept.append("[truncated; full report in element text]")
++
++    return "\n".join(kept)
++
++
+ def merge_family(left, right) -> None:
+     result = {}
+     for kl, vl in left.items():
+@@ -162,7 +206,8 @@ class _NodeReporter:
+         return testcase
+ 
+     def _add_simple(self, tag: str, message: str, data: str | None = None) -> None:
+-        node = ET.Element(tag, message=message)
++        shortened = shorten_message(message)
++        node = ET.Element(tag, message=bin_xml_escape(shortened))
+         node.text = bin_xml_escape(data)
+         self.append(node)
+ 
+@@ -213,7 +258,6 @@ class _NodeReporter:
+                 message = reprcrash.message
+             else:
+                 message = str(report.longrepr)
+-            message = bin_xml_escape(message)
+             self._add_simple("failure", message, str(report.longrepr))
+ 
+     def append_collect_error(self, report: CollectReport) -> None:
+@@ -236,7 +280,7 @@ class _NodeReporter:
+             msg = f'failed on teardown with "{reason}"'
+         else:
+             msg = f'failed on setup with "{reason}"'
+-        self._add_simple("error", bin_xml_escape(msg), str(report.longrepr))
++        self._add_simple("error", msg, str(report.longrepr))
+ 
+     def append_skipped(self, report: TestReport) -> None:
+         if hasattr(report, "wasxfail"):
