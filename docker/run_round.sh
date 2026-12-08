@@ -15,6 +15,7 @@ set -euo pipefail
 ROUND=${ROUND:?用法: ROUND=7 ./docker/run_round.sh}
 IMAGE=${IMAGE:-agent-bench:latest}
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+TASK_TIMEOUT=${TASK_TIMEOUT:-1800}
 ARGS=${*:-opencode pi hermes}
 # 支持 "client" 或 "client:project"；裸 client 表示两个项目都跑
 PAIRS=""
@@ -35,7 +36,7 @@ docker run -d --name "$NAME" \
 
 run_inside() {
   # docker exec 不经过 entrypoint，凭据环境要自己加载
-  docker exec -e ROUND="$ROUND" -e PAIRS="$PAIRS" "$NAME" bash -lc "
+  docker exec -e ROUND="$ROUND" -e PAIRS="$PAIRS" -e TASK_TIMEOUT="$TASK_TIMEOUT" "$NAME" bash -lc "
 set -a; [ -f \"\$HOME/.config/bench/opencode-go.env\" ] && . \"\$HOME/.config/bench/opencode-go.env\"; set +a
 $1"
 }

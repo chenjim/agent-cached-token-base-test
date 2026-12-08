@@ -69,6 +69,12 @@ KEEP=1 ROUND=7 ./docker/run_round.sh       # 跑完保留容器
 `~/.hermes/state.db` 都在容器内，容器退出就没了。运行或采集失败时容器会保留，
 可以继续 `docker exec -e ROUND=7 <容器名> bash -lc '<命令>'` 补采。
 
+- `TASK_TIMEOUT`（默认 1800s）传给容器内的 `run_task.sh`：客户端跑飞时强制结束，
+  仍照常跑测试与采集，`meta.txt` 记 `timeout=1`。实测 opencode 有「测试全绿但进程
+  不退出」的情况，建议难档任务设 1200s。
+- 任务用 `client:task` 精确指定，例如
+  `ROUND=11 ./docker/run_round.sh opencode:pytest-doctest-flags pi:werkzeug-host-validate`。
+
 汇总成 CSV（口径与 `results/tasks-rN.csv` 一致）：
 
 ```bash
